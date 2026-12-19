@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<title>manga-translate 期末專案簡報</title>
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  :root {
+    --paper: #f6f3ec;
+    --ink: #161616;
+    --muted: #5d5a54;
+    --line: #d9d3c6;
+    --red: #c8341f;
+    --blue: #2b5c8a;
+    --green: #3f7a4f;
+    --card: #fffdf8;
+    --serif: "Noto Serif CJK TC", "Noto Serif TC", serif;
+    --sans: "Noto Sans CJK TC", "Noto Sans TC", sans-serif;
+    --mono: "Noto Sans Mono CJK TC", "DejaVu Sans Mono", monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #888; }
+  body { font-family: var(--sans); color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .slide {
+    width: 1280px; height: 720px; position: relative; overflow: hidden;
+    background: var(--paper); padding: 46px 64px 50px;
+    page-break-after: always; break-after: page;
+    display: flex; flex-direction: column;
+  }
+  @media screen { .slide { margin: 24px auto; box-shadow: 0 6px 30px rgba(0,0,0,.35); } }
+  /* screentone band, top-right */
+  .slide::before {
+    content: ""; position: absolute; top: 0; right: 0; width: 220px; height: 120px;
+    background-image: radial-gradient(circle, rgba(22,22,22,.16) 1.6px, transparent 1.9px);
+    background-size: 9px 9px;
+    -webkit-mask-image: linear-gradient(225deg, #000 0%, transparent 75%);
+    mask-image: linear-gradient(225deg, #000 0%, transparent 75%);
+  }
+  .kicker { font-size: 15px; font-weight: 700; color: var(--red); letter-spacing: .12em; }
+  h2 { font-family: var(--serif); font-weight: 900; font-size: 36px; line-height: 1.25; margin-top: 4px; }
+  h2 small { font-family: var(--sans); font-weight: 400; font-size: 18px; color: var(--muted); margin-left: 12px; }
+  .body { flex: 1; display: flex; gap: 32px; margin-top: 22px; min-height: 0; }
+  .col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .grow { flex: 1; }
+  p, li { font-size: 18px; line-height: 1.6; }
+  ul { padding-left: 1.1em; }
+  li + li { margin-top: 6px; }
+  li::marker { color: var(--red); }
+  b, strong { font-weight: 700; }
+  .em { color: var(--red); font-weight: 700; }
+  .muted { color: var(--muted); }
+  .small { font-size: 14px; line-height: 1.5; }
+  .xs { font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+  .foot {
+    position: absolute; left: 64px; right: 64px; bottom: 16px;
+    display: flex; justify-content: space-between; font-size: 12px; color: var(--muted);
+    border-top: 1px solid var(--line); padding-top: 6px;
+  }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+  .card h3 { font-size: 19px; font-weight: 700; margin-bottom: 6px; }
+  .card h3 .tag { font-size: 13px; font-weight: 700; color: #fff; background: var(--ink); border-radius: 4px; padding: 1px 7px; margin-right: 8px; vertical-align: 2px; }
+  .card.red { border-left: 5px solid var(--red); }
+  .card.blue { border-left: 5px solid var(--blue); }
+  .card.green { border-left: 5px solid var(--green); }
+  figure { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+  figure img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; border: 1px solid var(--line); background: #fff; border-radius: 4px; }
+  figcaption { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+  table { border-collapse: collapse; width: 100%; font-size: 15.5px; }
+  th, td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; line-height: 1.45; }
+  th { font-size: 13.5px; color: var(--muted); font-weight: 700; border-bottom: 2px solid var(--ink); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.hl td { background: #fbe9e4; }
+  .big { font-family: var(--serif); font-weight: 900; font-size: 54px; line-height: 1; color: var(--red); }
+  .big + .lbl { font-size: 14px; color: var(--muted); margin-top: 6px; }
+  .stat { display: flex; flex-direction: column; }
+  .stats { display: flex; gap: 28px; }
+  code, .mono { font-family: var(--mono); font-size: .9em; }
+  pre {
+    font-family: var(--mono); font-size: 12.5px; line-height: 1.5; background: #1d1d1f; color: #ece8df;
+    border-radius: 8px; padding: 14px 16px; white-space: pre-wrap; word-break: break-all;
+  }
+  pre .k { color: #f2a48f; } pre .s { color: #a9d6a0; } pre .c { color: #8d8a84; }
+  .pill { display: inline-block; font-size: 13px; font-weight: 700; padding: 2px 10px; border-radius: 999px; border: 1.5px solid var(--ink); }
+  .pill.red { border-color: var(--red); color: var(--red); }
+  .arrow { font-family: var(--serif); color: var(--red); font-weight: 900; }
+  .linkbox { display: flex; gap: 16px; align-items: center; background: var(--card); border: 2px solid var(--ink); border-radius: 10px; padding: 12px 16px; }
+  .linkbox .qr svg, .linkbox .qr img { width: 104px; height: 104px; display: block; }
+  .linkbox .lab { font-size: 13px; font-weight: 700; color: var(--red); letter-spacing: .08em; }
+  .linkbox .url { font-family: var(--mono); font-size: 15px; word-break: break-all; margin-top: 4px; color: var(--ink); text-decoration: none; }
+  .linkbox.todo { border: 2px dashed var(--red); background: #fdf0ec; }
+  .linkbox.todo .qr { width: 104px; height: 104px; border: 2px dashed var(--red); display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--red); text-align: center; }
+  .stamp {
+    display: inline-flex; align-items: center; justify-content: center; width: 64px; height: 64px;
+    border: 3px solid var(--red); color: var(--red); border-radius: 8px; font-family: var(--serif);
+    font-weight: 900; font-size: 36px; transform: rotate(-6deg);
+  }
+
+  /* cover */
+  .cover { padding: 0; flex-direction: row; }
+  .cover .left { flex: 1.25; padding: 56px 56px 48px 64px; display: flex; flex-direction: column; }
+  .cover .right { flex: 1; background: #111; position: relative; overflow: hidden; }
+  .cover .right img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 8%; opacity: .95; }
+  .cover h1 { font-family: var(--serif); font-weight: 900; font-size: 50px; line-height: 1.18; margin-top: 22px; }
+  .cover h1 .red { color: var(--red); }
+  .cover .sub { font-size: 20px; color: var(--muted); margin-top: 12px; }
+  .cover::before { left: 0; right: auto; top: auto; bottom: 0; width: 300px; height: 140px; -webkit-mask-image: linear-gradient(45deg, #000 0%, transparent 75%); mask-image: linear-gradient(45deg, #000 0%, transparent 75%); }
+
+  .section-div { justify-content: center; }
+  .two-img { display: flex; gap: 14px; }
+</style>
+</head>
+<body>
+
+<!-- 1. COVER ============================================================ -->
+<section class="slide cover">
+  <div class="left">
+    <div style="display:flex; align-items:center; gap:16px;">
+      <span class="stamp">漫</span>
+      <div class="kicker">TAICA 生成式AI：文字與圖像生成的原理與實務<br/>期末專案簡報</div>
+    </div>
+    <h1>自動漫畫翻譯系統<br/><span class="red">日文 → 繁體中文</span></h1>
+    <p class="sub">manga-translate｜全流程筆電 CPU 運行＋人機協作審核工作台</p>
+    <p style="font-size:17px; margin-top:16px;">交大 資工系大二　連洵孜　114550009</p>
+    <div style="flex:1"></div>
+    {{YOUTUBE_BLOCK}}
+  </div>
+  <div class="right">
+    <img src="assets/p038_final.jpg" alt="翻譯完成頁面" />
+  </div>
+</section>
+
+<!-- 2. MOTIVATION / USERS ============================================== -->
+<section class="slide">
+  <div class="kicker">二、專案目的｜動機與目標使用者</div>
+  <h2>想看的日文漫畫沒有中文版，<br/>而人工翻一頁要經過四道手續</h2>
+  <div class="body">
+    <div class="col grow">
+      <div class="card blue">
+        <h3><span class="tag">使用者 1</span>想看未代理作品的台灣讀者</h3>
+        <p>看不懂日文，但想讀「整頁排好的中文」，而不是一邊看圖一邊對照翻譯 App 的文字。</p>
+      </div>
+      <div class="card blue">
+        <h3><span class="tag">使用者 2</span>業餘翻譯／嵌字者</h3>
+        <p>翻譯只是其中一步：找框、<b>清字</b>（把日文擦掉並補回背景）、翻譯、<b>嵌字</b>（直書排進對話框），每一頁都要重複。</p>
+      </div>
+      <div class="card red">
+        <h3>我想回答的問題</h3>
+        <p style="font-family:var(--serif); font-size:21px; font-weight:700;">「全自動漫畫翻譯能做到多好？<br/>哪些步驟可以完全交給 AI，哪些仍需要人介入？」</p>
+      </div>
+    </div>
+    <div class="col" style="width:430px;">
+      <p class="small muted" style="font-weight:700;">人工流程 vs. 本系統</p>
+      <table>
+        <tr><th>步驟</th><th>人工</th><th>本系統</th></tr>
+        <tr><td>找出對話框</td><td>逐框框選</td><td>YOLO11 分割＋無框文字偵測</td></tr>
+        <tr><td>清字</td><td>修圖軟體逐字塗抹</td><td>純色直接填色，複雜背景交給 LaMa</td></tr>
+        <tr><td>翻譯</td><td>看圖理解語境</td><td>多模態 LLM 看「標號頁面」＋故事摘要</td></tr>
+        <tr><td>嵌字</td><td>手動排直書</td><td>自動直／橫書、避頭點、同頁字級一致</td></tr>
+        <tr><td>校對</td><td>—</td><td class="em">網頁工作台：只修 AI 做錯的地方</td></tr>
+      </table>
+      <p class="xs">切入角度：不追求「一鍵全自動」，而是把每一步的自動化成功率量化出來，AI 做不好的地方交給人在介面上微調。</p>
+    </div>
+  </div>
+  <div class="foot"><span>manga-translate</span><span>2</span></div>
+</section>
+
+<!-- 3. GOALS ============================================================ -->
+<section class="slide">
+  <div class="kicker">二、專案目的｜要達成什麼</div>
+  <h2>輸入一頁日文漫畫，輸出一頁清好字、排好直書的繁中漫畫</h2>
+  <div class="body">
+    <div class="col grow">
+      <div class="card"><h3>目標 1　完整可用的端到端系統</h3><p>指令列一行跑完「偵測 → 清字 → OCR／翻譯 → 嵌字」，每個中間結果都存檔，可單獨重跑某一階段。</p></div>
+      <div class="card"><h3>目標 2　每個階段都量化</h3><p>在 Open Mantra 資料集（5 部作品、214 頁、1,592 個標註文字框）上量測召回率、清字誤差、OCR 錯誤率、翻譯分數、排版成功率。</p></div>
+      <div class="card"><h3>目標 3　人可以接手</h3><p>網頁審核工作台：拖曳多邊形、改分類、改譯文、一鍵重新清字／嵌字／翻譯，並統計人工修改次數。</p></div>
+    </div>
+    <div class="col" style="width:380px;">
+      <div class="card red">
+        <h3>設計限制（自訂）</h3>
+        <ul>
+          <li>一般筆電 <b>純 CPU</b>（無獨立顯卡）每頁數秒內完成</li>
+          <li>譯文為<b>台灣用語</b>的繁體中文，預設直書</li>
+          <li>對話框用<b>多邊形</b>表示（≤ 20 個頂點），保留爆炸框、雲狀框形狀，也方便人拖曳修正</li>
+          <li>非商業用途（資料集與部分權重為 CC BY-NC）</li>
+        </ul>
+      </div>
+      <p class="xs">課程兩大主題的對應：<br/><b>圖像生成</b> → LaMa 生成式修補（清字）<br/><b>文字生成</b> → 多模態 LLM 看圖翻譯</p>
+    </div>
+  </div>
+  <div class="foot"><span>manga-translate</span><span>3</span></div>
+</section>
+
+<!-- 4. MODELS =========================================================== -->
+<section class="slide">
+  <div class="kicker">一、使用的模型</div>
+  <h2>五個模型，各管一段<small>全部是預訓練模型，本專案負責串接、調整與評估</small></h2>
+  <div class="body" style="flex-direction:column; gap:12px;">
+    <table>
+      <tr><th style="width:170px;">階段</th><th style="width:300px;">模型</th><th>類型</th><th>在系統中的角色</th><th style="width:110px;">執行位置</th></tr>
+      <tr><td>一、偵測</td><td><b>YOLO11m-seg</b><br/><span class="xs">anonimkaq4/manga-page-element-segmentation（Manga109 衍生）</span></td><td>實例分割</td><td>切出對話框遮罩與分格框，轉成 ≤ 20 頂點多邊形；分格框用來排日漫閱讀順序</td><td>本機 CPU</td></tr>
+      <tr><td>一、偵測</td><td><b>comic-text-detector</b><br/><span class="xs">mayocream/comic-text-detector-onnx</span></td><td>文字偵測＋像素分割</td><td>補抓<b>沒有外框的文字</b>；在網點／半透明背景上提供精確文字遮罩</td><td>本機 CPU<br/><span class="xs">ONNX</span></td></tr>
+      <tr class="hl"><td>二A、清字</td><td><b>LaMa</b>（圖像生成）<br/><span class="xs">Carve/LaMa-ONNX</span></td><td>生成式修補 (inpainting)</td><td>擦掉網點、半透明、無框文字後，<b>生成</b>被文字遮住的背景紋理</td><td>本機 CPU<br/><span class="xs">ONNX</span></td></tr>
+      <tr><td>二B、OCR</td><td><b>manga-ocr</b></td><td>漫畫專用 OCR</td><td>辨識每個區域的日文（直書、手寫感字體）</td><td>本機 CPU</td></tr>
+      <tr class="hl"><td>二B、翻譯</td><td><b>DeepSeek <code>deepseek-flash</code></b>（文字生成）</td><td>多模態 LLM</td><td>看「上色＋編號」的整頁圖與 OCR 原文，產生繁中譯文、本頁摘要、疑似 OCR 錯誤編號（JSON）</td><td>API<br/><span class="xs">OpenAI 相容</span></td></tr>
+    </table>
+    <p class="xs">另外比較了 OpenCV Telea（傳統修補）與自己實作的「程序化網點擬合」（FFT ＋ Nelder-Mead）作為清字對照組。擴散模型修補因權重 &gt; 4 GB、CPU 上單框要數分鐘，不符合「筆電每頁數秒」的限制，沒有採用。</p>
+  </div>
+  <div class="foot"><span>manga-translate</span><span>4</span></div>
+</section>
+
+<!-- 5. PIPELINE ========================================================= -->
+<section class="slide">
+  <div class="kicker">三、專案重點｜系統架構</div>
+  <h2>三階段流程，每一階段都留有人工審核點</h2>
+  <div class="body">
+    <figure style="width:440px; height:100%;">
+      <img src="../proposal/pipeline.png" style="height:560px; width:auto;" alt="系統流程圖" />
+    </figure>
+    <div class="col grow">
+      <div class="card"><h3><span class="tag">階段一</span>偵測與分類</h3><p>對話框多邊形＋無框文字，並把每個框的背景分成 4 類：純色／網點／半透明／無框。<b>分類決定之後用哪種方法清字</b>。</p></div>
+      <div class="card"><h3><span class="tag">階段二A</span>清字</h3><p>純色框直接填底色；網點、半透明、無框交給 LaMa。清字和翻譯互相獨立。</p></div>
+      <div class="card"><h3><span class="tag">階段二B</span>OCR ＋ 翻譯</h3><p>manga-ocr → Set-of-Mark 標號圖 → 多模態 LLM，並逐頁累積故事摘要。</p></div>
+      <div class="card"><h3><span class="tag">階段三</span>嵌字</h3><p>在多邊形內找最大可容納字級，直書／橫書自動切換。</p></div>
+      <p class="xs">程式架構：<code>src/manga_translate/</code> 下 detection / cleaning / translation / typesetting / pipeline / web 各一個模組；<code>manga-translate run</code> 跑流程、<code>manga-translate serve</code> 開審核工作台。左圖為提案時的流程圖（擴散模型後來因 CPU 不可行而改以 Telea／程序化擬合對照）。</p>
+    </div>
+  </div>
+  <div class="foot"><span>manga-translate</span><span>5</span></div>
+</section>
+
+<!-- 6. STAGE 1 ========================================================== -->
+<section class="slide">
+  <div class="kicker">三、專案重點｜階段一：偵測與分類</div>
+  <h2>原型只抓有框的對話框 → 加入無框文字偵測</h2>
+  <div class="body">
+    <figure style="width:380px;">
+      <img src="assets/studio_kinds_crop.jpg" style="height:496px;" alt="Kinds 圖層" />
+      <figcaption>工作台 Kinds 圖層：依背景分類上色，並疊上文字遮罩。</figcaption>
+    </figure>
+    <div class="col grow">
+      <div class="stats">
+        <div class="stat"><div class="big" style="color:var(--muted)">97.93%</div><div class="lbl">只用 YOLO11 對話框</div></div>
+        <div class="stat"><div class="big" >99.69%</div><div class="lbl">＋ comic-text-detector 無框文字</div></div>
+      </div>
+      <img src="../report/figures/stage1_recall.png" style="height:140px; width:auto; align-self:flex-start; border:1px solid var(--line); border-radius:4px;" alt="召回率圖" />
+      <p class="xs">召回率＝1,592 個人工標註文字框中，有被偵測區域涵蓋的比例（Open Mantra 全部 214 頁、5 部作品）。</p>
+      <div class="card green">
+        <h3>調整過程</h3>
+        <ul class="small" style="line-height:1.5;">
+          <li><b>發現</b>：原型在 <code>rasetugari</code> 等作品漏掉直接寫在畫面上的字（如「焼いた──!?」），33 個漏檢大多是這類。</li>
+          <li><b>調整</b>：加入 comic-text-detector，只保留「和既有對話框重疊 &lt; 30%、且框內有文字筆畫」的區塊當作 <code>frameless</code>。</li>
+          <li><b>結果</b>：只新增 37 個區域就救回 28 個漏檢，全資料集只剩 <b>5 處</b>需要人工補框。</li>
+          <li>背景分類（直方圖均勻度＋漸層 R²＋FFT）：<b>92.9% 是純色</b>。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>manga-translate</span><span>6</span></div>
+</section>
+
+<!-- 7. PROTOTYPE vs FINAL =============================================== -->
+<section class="slide">
+  <div class="kicker">三、專案重點｜調整前後對照（同一頁：rasetugari 第 39 頁）</div>
+  <h2>原型 vs. 最終版：無框文字、網點背景都處理到了</h2>
+  <div class="body" style="flex-direction:column; gap:10px;">
+    <div style="display:flex; gap:22px; justify-content:center;">
+    <figure style="width:300px;"><img src="assets/p039_original.jpg" style="height:420px;" alt="原稿" /><figcaption><b>日文原稿</b></figcaption></figure>
+    <figure style="width:300px;"><img src="assets/p039_prototype.jpg" style="height:420px;" alt="原型" /><figcaption><b>提案時的原型</b>：左上「焼いた──!?」「傷口を」、右下「まずい…」三處無框文字沒被偵測，仍是日文。</figcaption></figure>
+    <figure style="width:300px;"><img src="assets/p039_final.jpg" style="height:420px;" alt="最終版" /><figcaption><b>最終版</b>：三處無框文字都被抓到，用 LaMa 清掉後翻成「燒掉了──!?」「傷口」「不妙？開始恢復神智了」；兩個透出頭髮的對話框改判為網點類，用 LaMa 清字。</figcaption></figure>
+    </div>
+    <p class="small" style="text-align:center;"><b>這頁改了什麼：</b>加入 comic-text-detector　／　背景由 2 類（solid／complex）細分為 4 類　／　修正 LaMa 遮罩縮放　／　無框區域改用文字分割遮罩</p>
+  </div>
+  <div class="foot"><span>manga-translate</span><span>7</span></div>
+</section>
+
+<!-- 8. STAGE 2A ========================================================= -->
+<section class="slide">
+  <div class="kicker">三、專案重點｜階段二A：清字（圖像生成）</div>
+  <h2>不是每個框都需要生成模型：分流清字</h2>
+  <div class="body">
+    <figure style="width:520px;">
+      <img src="../report/figures/cleaning_comparison.png" alt="清字比較" />
+      <figcaption>在真實對話框的乾淨區域疊上合成日文筆畫（已知正確答案），比較四種方法。由上到下：純色、網點、半透明背景。</figcaption>
+    </figure>
+    <div class="col grow">
+      <table>
+        <tr><th>背景（佔比）</th><th>方法</th><th class="num">MAE ↓</th><th class="num">PSNR ↑</th><th class="num">ms/框</th></tr>
+        <tr class="hl"><td rowspan="2">純色 92.9%</td><td><b>Fill 填色</b></td><td class="num"><b>0.03</b></td><td class="num"><b>90.9</b></td><td class="num"><b>0.9</b></td></tr>
+        <tr><td>LaMa</td><td class="num">1.07</td><td class="num">47.3</td><td class="num">1,919</td></tr>
+        <tr><td rowspan="4">網點 3.7%</td><td>Fill 填色</td><td class="num">26.12</td><td class="num">39.9</td><td class="num">1.0</td></tr>
+        <tr class="hl"><td><b>LaMa</b></td><td class="num"><b>5.66</b></td><td class="num">35.9</td><td class="num">2,001</td></tr>
+        <tr><td>Telea</td><td class="num">5.38</td><td class="num">37.1</td><td class="num">1.1</td></tr>
+        <tr><td>程序化擬合</td><td class="num">13.74</td><td class="num">27.2</td><td class="num">55.7</td></tr>
+      </table>
+      <div class="card red">
+        <h3>結論與設計決策</h3>
+        <ul class="small">
+          <li>純色框用 Fill 幾乎零誤差，比 LaMa 快 <b>約 2,100 倍</b> → 9 成以上的框根本不用跑生成模型。</li>
+          <li>網點框上 LaMa 能延續網點紋理（見左圖第二列）；Fill 會留下一塊平灰色。</li>
+          <li>自己寫的程序化擬合在理想網點上可行，但真實掃描的摩爾紋與 JPEG 壓縮讓它落後 LaMa，改當工作台裡可即時切換的備案。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>manga-translate</span><span>8</span></div>
+</section>
+
+<!-- 9. LAMA BUG ========================================================= -->
+<section class="slide">
+  <div class="kicker">三、專案重點｜開發中遇到的問題 ①</div>
+  <h2>LaMa 把字「修」成黑色斑塊：PSNR 只有 2.7 dB</h2>
+  <div class="body">
+    <div class="col grow">
+      <div class="card">
+        <h3><span class="tag">現象</span>生成模型反而比直接填色差很多</h3>
+        <p>第一次跑量化評估時，LaMa 在<b>純色框</b>上的 PSNR 只有 <b>2.7 dB</b>、網點框 6.5 dB，清完的地方是一團黑。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">診斷</span>圖片和遮罩用了不同的縮放方式</h3>
+        <p>送進 LaMa 前要把裁切圖縮到 512×512：圖片用 <code>INTER_AREA</code>，遮罩卻用 <code>INTER_NEAREST</code>。黑字縮小後產生 1–2 px 的灰色抗鋸齒邊，<b>剛好落在遮罩外</b>；LaMa 看到「洞的周圍都是黑色」，就把整個洞補成黑色。</p>
+      </div>
+      <div class="card green">
+        <h3><span class="tag">解法</span>遮罩改用 INTER_LINEAR，並在 512 空間膨脹 5×5</h3>
+        <p>讓遮罩完整蓋住字的邊緣，生成結果只貼回文字像素，框外畫面完全不動。</p>
+      </div>
+    </div>
+    <div class="col" style="width:380px; justify-content:center; gap:22px;">
+      <div class="card" style="text-align:center;">
+        <p class="small muted">純色框 PSNR（dB）</p>
+        <p><span class="big" style="color:var(--muted);">2.7</span> <span class="arrow" style="font-size:40px;">→</span> <span class="big">47.3</span></p>
+        <p class="small muted" style="margin-top:6px;">MAE 166.12 → 1.07</p>
+      </div>
+      <div class="card" style="text-align:center;">
+        <p class="small muted">網點框 PSNR（dB）</p>
+        <p><span class="big" style="color:var(--muted);">6.5</span> <span class="arrow" style="font-size:40px;">→</span> <span class="big">35.9</span></p>
+        <p class="small muted" style="margin-top:6px;">MAE 110.52 → 5.66</p>
+      </div>
+      <p class="xs">心得：生成模型的輸出很依賴「你給它看到什麼」。這個 bug 不是模型的問題，是前處理的問題，而且只有做了量化評估才會被發現。</p>
+    </div>
+  </div>
+  <div class="foot"><span>manga-translate</span><span>9</span></div>
+</section>
+
+<!-- 10. PROMPT / SET-OF-MARK =========================================== -->
+<section class="slide">
+  <div class="kicker">三、專案重點｜階段二B：引導 LLM 翻譯（文字生成）</div>
+  <h2>讓 LLM「看著頁面」翻譯：Set-of-Mark 視覺提示</h2>
+  <div class="body">
+    <figure style="width:330px;">
+      <img src="assets/studio_marks.jpg" style="height:520px; object-fit:cover; object-position: 28% 50%;" alt="Set-of-Mark" />
+      <figcaption>Marks 圖層：每個區域用不同顏色描邊＋編號，這張圖就是送給 LLM 的圖片。</figcaption>
+    </figure>
+    <div class="col grow">
+      <p class="small"><b>每頁送給 LLM 三樣東西</b>：① 標號頁面圖 ② 每個編號的 OCR 日文 ③ 到目前為止的故事摘要。要求它一次回傳 JSON。</p>
+<pre><span class="c"># System prompt（translation.py，節錄）</span>
+You are a professional manga translator. Translate Japanese manga dialogue into natural <span class="k">Traditional Chinese as used in Taiwan (繁體中文，台灣用語)</span>. Never use Simplified Chinese or Mainland-specific wording.
+Keep each line <span class="k">concise enough to fit its speech bubble</span>, keep character names and tone consistent with the story summary, and respect who is speaking in the scene.
+
+<span class="c"># User prompt（節錄）</span>
+Every text region is outlined in a distinct colour and labelled with a number.
+OCR text for each region (<span class="k">it may contain mistakes; use the image to verify and correct them</span>): {ocr}
+Story so far: {summary}
+Return valid JSON: {"translations": {"1": "譯文", ...}, "page_summary": "...", <span class="k">"ocr_issues": [3]</span>}</pre>
+      <div class="card blue">
+        <h3>引導設計的重點</h3>
+        <ul class="small">
+          <li><b>指定台灣用語、要求短句</b>：譯文要塞得進對話框。</li>
+          <li><b>告訴它 OCR 可能有錯、請對照圖片</b>，並要求列出懷疑的編號（<code>ocr_issues</code>），讓人知道該先校對哪裡。</li>
+          <li><b>故事摘要逐頁累積</b>：LLM 每頁回傳一句摘要，下一頁再帶進去，維持人名和語氣一致。</li>
+          <li><code>response_format=json_object</code> 強制結構化輸出，程式才能逐框對回。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>manga-translate</span><span>10</span></div>
+</section>
+
+<!-- 11. LLM OUTPUT IN UI =============================================== -->
+<section class="slide">
+  <div class="kicker">三、專案重點｜文字生成結果與操作畫面</div>
+  <h2>LLM 的輸出直接回填到審核工作台</h2>
+  <div class="body">
+    <figure style="width:680px;">
+      <img src="assets/studio_region_selected.jpg" alt="工作台選取區域" />
+      <figcaption>Manga Translate Studio 操作畫面（rasetugari 第 39 頁）：選取 #10 無框文字，右側顯示分類、清字方法、OCR 日文「まずい？正気に戻り始めている」與 LLM 譯文「不妙？開始恢復神智了」，下方為累積的故事摘要。</figcaption>
+    </figure>
+    <div class="col grow">
+<pre style="font-size:12px;"><span class="c"># 本頁 LLM 結構化輸出（整理自 project.json）</span>
+{"translations": {
+  "1": <span class="s">"當主上陷入危機時"</span>,
+  "2": <span class="s">"豈能因區區一刀就繼續沉睡"</span>,
+  "3": <span class="s">"傷口"</span>,
+  "4": <span class="s">"燒掉了——！？"</span>,
+  "5": <span class="s">"只是要讓你清醒一點"</span>,
+  "7": <span class="s">"多少是有點痛就是了"</span>,
+  "11": <span class="s">"區區一個式神"</span>,
+  "12": <span class="s">"竟敢阻撓活了百年的我華鏡丸！！"</span>, …},
+ "page_summary": <span class="s">"藤家男子將傷口燒灼止血，笑稱只是讓被詛咒的對手清醒過來；對手逐漸恢復神智，他隨即嗆聲說區區一個式神竟敢阻撓活了百年的華鏡丸。"</span>,
+ "ocr_issues": []}</pre>
+      <p class="small">翻譯是透過 DeepSeek API 呼叫，沒有聊天介面，因此以<b>自己做的工作台</b>作為操作畫面：譯文、摘要、OCR 錯誤標記都可以在這裡檢查、修改，再按 <span class="pill">Re-typeset</span> 或 <span class="pill red">Re-translate (LLM)</span> 重新生成。</p>
+    </div>
+  </div>
+  <div class="foot"><span>manga-translate</span><span>11</span></div>
+</section>
+
+<!-- 12. ABLATION ======================================================= -->
+<section class="slide">
+  <div class="kicker">三、專案重點｜驗證引導方式：2×2 消融實驗</div>
+  <h2>給 LLM 看圖片，最大的好處是「抓出 OCR 錯字」</h2>
+  <div class="body">
+    <div class="col" style="width:520px;">
+      <figure><img src="../report/figures/stage2b_ablation_chrf.png" alt="消融實驗" /></figure>
+      <p class="small">12 頁連續劇情、101 個對齊文字區（3 部作品）。manga-ocr 平均 CER <b>3.77%</b>，85.2% 完全正確。</p>
+    </div>
+    <div class="col grow">
+      <table>
+        <tr><th>條件</th><th class="num">chrF2</th><th class="num">秒/頁</th><th class="num">被標記區 CER</th><th class="num">未標記區 CER</th></tr>
+        <tr><td>純文字</td><td class="num">19.65</td><td class="num">3.89</td><td class="num">6.68%</td><td class="num">3.58%</td></tr>
+        <tr><td>純文字＋摘要</td><td class="num">19.84</td><td class="num">4.31</td><td class="num">6.90%</td><td class="num">3.64%</td></tr>
+        <tr class="hl"><td><b>圖片</b></td><td class="num"><b>20.62</b></td><td class="num">5.32</td><td class="num"><b>12.69%</b></td><td class="num">3.00%</td></tr>
+        <tr><td>圖片＋摘要</td><td class="num">19.45</td><td class="num">4.13</td><td class="num">12.18%</td><td class="num">3.60%</td></tr>
+      </table>
+      <div class="card blue">
+        <h3>發現</h3>
+        <ul class="small">
+          <li><b>只給文字時，LLM 抓不到嚴重 OCR 錯誤</b>（CER &gt; 20% 的區域召回率 0%）：錯字常組成看似通順的日文。</li>
+          <li><b>給了標號圖片後</b>，被標記區的錯誤率是未標記區的 <b>4.2 倍</b> → 可以當成「人工優先校對清單」。</li>
+          <li><b>chrF2 只有 ~20 不代表翻得差</b>：Open Mantra 參考譯文高度意譯、偶有大陸用語（例如把一整句簡譯成「你必須還錢」），而本系統要求完整翻譯和台灣用語。所以單看字面重疊分數不夠，仍需要人工審讀。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>manga-translate</span><span>12</span></div>
+</section>
+
+<!-- 13. TYPESETTING ==================================================== -->
+<section class="slide">
+  <div class="kicker">三、專案重點｜階段三：嵌字</div>
+  <h2>繁中直書排進不規則的多邊形</h2>
+  <div class="body">
+    <figure style="width:420px;">
+      <img src="assets/studio_overlay.jpg" style="height:520px; object-fit:cover; object-position: 30% 50%;" alt="Overlay" />
+      <figcaption>Overlay 圖層：外框為對話框多邊形，內圈是內縮後的排版區與排版中心。</figcaption>
+    </figure>
+    <div class="col grow">
+      <div class="card"><h3>找排版中心</h3><p class="small">多邊形先內縮（短邊 10%、至少 6 px），再用距離轉換找「離邊界最遠的點」（pole of inaccessibility），對話框尾巴不會把文字拉偏。</p></div>
+      <div class="card"><h3>直書規則</h3><p class="small">直書標點轉換（「」→﹁﹂、……→︙）、避頭點；寬高比 ≥ 1.65 且橫書字更大時自動改橫書，也可以在工作台手動指定。</p></div>
+      <div class="card green">
+        <h3>調整：同頁字級一致化</h3>
+        <p class="small">原本每個框各自取最大字級，短句框（「啊！？」）字會大得很突兀。改成取整頁中位數當基準（限制在 16–32 px），短框上限 1.35 倍。</p>
+        <div class="stats" style="margin-top:10px;">
+          <div class="stat"><div class="big" style="font-size:40px;">100%</div><div class="lbl">排版成功率（101 框，0 失敗）</div></div>
+          <div class="stat"><div class="big" style="font-size:40px;">−23.6%</div><div class="lbl">頁內字級標準差 6.64 → 5.07 px</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>manga-translate</span><span>13</span></div>
+</section>
+
+<!-- 14. STUDIO ========================================================= -->
+<section class="slide">
+  <div class="kicker">四、專案成果｜人機協作審核工作台</div>
+  <h2>AI 做錯的地方，人在網頁上直接修</h2>
+  <div class="body">
+    <figure style="width:760px;">
+      <img src="assets/studio_final.jpg" alt="工作台" />
+      <figcaption><code>uv run manga-translate serve --project out/demo_project</code> 啟動後的畫面（FastAPI ＋ HTML5 Canvas，不需前端建置）。</figcaption>
+    </figure>
+    <div class="col grow">
+      <ul class="small">
+        <li><b>六種圖層</b>：Final／Overlay／Original／Cleaned／Kinds／Marks，滾輪縮放、拖曳平移</li>
+        <li><b>多邊形編修</b>：拖曳頂點、雙擊邊線加頂點、右鍵刪頂點、<span class="pill">+ Draw Region</span> 補畫漏掉的框</li>
+        <li><b>逐框修改</b>：背景分類、清字方法、直／橫書、OCR 原文、譯文</li>
+        <li><b>局部重跑</b>：Re-OCR、Re-clean、Re-typeset、Re-translate，只重跑需要的階段</li>
+        <li><b>OCR 錯誤標記</b>：LLM 回報的 <code>ocr_issues</code> 以橘色徽章提示</li>
+        <li><b>人工介入統計</b>：每頁記錄多邊形、分類、清字、譯文、排版五種修改次數，存在 <code>project.json</code></li>
+        <li>可直接上傳新頁面、匯出 PNG</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>manga-translate</span><span>14</span></div>
+</section>
+
+<!-- 15. FINAL RESULT =================================================== -->
+<section class="slide">
+  <div class="kicker">四、專案成果｜端到端輸出</div>
+  <h2>原稿 → 偵測分類 → 翻譯完成</h2>
+  <div class="body" style="flex-direction:column; gap:8px;">
+    <figure style="flex:1;"><img src="../report/figures/demo_e2e_rasetugari039.jpg" style="height:500px; margin:0 auto;" alt="端到端輸出" /></figure>
+    <p class="xs" style="text-align:center;">rasetugari 第 39 頁：左原稿／中背景分類與無框文字偵測／右清字＋DeepSeek 翻譯＋直書嵌字。12 個區域全部翻譯，含 3 處無框文字與 2 處網點背景對話框。本頁各階段耗時：偵測分類 1.4 s、清字 13.8 s（4 框用 LaMa）、OCR 1.7 s、LLM 27.0 s、嵌字 0.1 s。</p>
+  </div>
+  <div class="foot"><span>manga-translate</span><span>15</span></div>
+</section>
+
+<!-- 16. ROBUSTNESS ===================================================== -->
+<section class="slide">
+  <div class="kicker">四、專案成果｜不同輸入的穩定度</div>
+  <h2>5 部風格不同的作品、214 頁都跑過</h2>
+  <div class="body">
+    <div class="two-img" style="width:540px;">
+      <figure style="flex:1;"><img src="assets/p038_original.jpg" alt="038 原稿" /><figcaption>rasetugari 第 38 頁原稿</figcaption></figure>
+      <figure style="flex:1;"><img src="assets/p038_final.jpg" alt="038 成品" /><figcaption>翻譯完成（10 框全為純色，清字 8 ms）</figcaption></figure>
+    </div>
+    <div class="col grow">
+      <table>
+        <tr><th>作品</th><th class="num">頁數</th><th class="num">標註框</th><th class="num">只用 YOLO</th><th class="num">＋無框文字</th></tr>
+        <tr><td>tojime_no_siora</td><td class="num">46</td><td class="num">334</td><td class="num">98.8%</td><td class="num"><b>99.4%</b></td></tr>
+        <tr><td>balloon_dream</td><td class="num">38</td><td class="num">314</td><td class="num">97.1%</td><td class="num"><b>99.4%</b></td></tr>
+        <tr><td>tencho_isoro</td><td class="num">40</td><td class="num">311</td><td class="num">98.7%</td><td class="num"><b>99.7%</b></td></tr>
+        <tr><td>boureisougi</td><td class="num">36</td><td class="num">274</td><td class="num">98.9%</td><td class="num"><b>100.0%</b></td></tr>
+        <tr><td>rasetugari</td><td class="num">54</td><td class="num">359</td><td class="num">96.4%</td><td class="num"><b>100.0%</b></td></tr>
+        <tr class="hl"><td><b>總計</b></td><td class="num">214</td><td class="num">1,592</td><td class="num">97.93%</td><td class="num"><b>99.69%</b></td></tr>
+      </table>
+      <ul class="small">
+        <li>背景分布：純色 1,368／網點 54／無框 37／半透明 14 個區域。</li>
+        <li>翻譯與嵌字：12 頁、101 個區域，排版 100% 成功。</li>
+        <li>自動化測試：<code>uv run pytest</code> 共 <b>21 項全部通過</b>（核心流程＋工作台 API 整合測試）。</li>
+        <li>速度：偵測約 1.5–2 s／頁（CPU），純色頁清字以毫秒計。</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>manga-translate</span><span>16</span></div>
+</section>
+
+<!-- 17. PROBLEMS ======================================================= -->
+<section class="slide">
+  <div class="kicker">反思｜開發時遇到的問題與解法</div>
+  <h2>問題都是在「量化評估」時才浮現的</h2>
+  <div class="body" style="flex-direction:column;">
+    <table style="font-size:17px;">
+      <tr><th style="width:230px;">問題</th><th>原因</th><th>解法</th><th style="width:200px;">效果</th></tr>
+      <tr><td><b>LaMa 補出黑色斑塊</b></td><td>圖片與遮罩縮放方式不一致，字的抗鋸齒邊緣漏在遮罩外</td><td>遮罩改 INTER_LINEAR ＋ 5×5 膨脹</td><td>純色 PSNR 2.7 → 47.3 dB</td></tr>
+      <tr><td><b>無框文字沒被偵測</b></td><td>YOLO 模型只學過「對話框」</td><td>加入 comic-text-detector，以重疊率＋筆畫篩選</td><td>召回率 97.93% → 99.69%</td></tr>
+      <tr><td><b>LLM 偶爾回傳空白</b></td><td>推論型模型在框很多的頁面把 token 用在思考，<code>finish_reason=length</code></td><td>自動重試並把 token 上限從 8,192 提高到 16,384；清洗被包在說明文字裡的 JSON</td><td>複雜頁也能拿到完整 JSON</td></tr>
+      <tr><td><b>模型不支援圖片時整頁失敗</b></td><td>換成不支援視覺輸入的模型會直接報錯</td><td>偵測錯誤訊息後自動改用純文字 prompt</td><td>流程不中斷</td></tr>
+      <tr><td><b>同頁字忽大忽小</b></td><td>每個框各自取最大字級</td><td>以整頁中位數為基準、短框限 1.35 倍</td><td>字級標準差 −23.6%</td></tr>
+      <tr><td><b>翻譯分數偏低</b></td><td>參考譯文是意譯＋大陸用語，與本系統要求不同</td><td>不只看 chrF2，改看 OCR 錯誤標記的有效性，並保留人工審讀</td><td>找出真正有用的指標</td></tr>
+    </table>
+  </div>
+  <div class="foot"><span>manga-translate</span><span>17</span></div>
+</section>
+
+<!-- 18. TRADE-OFFS ===================================================== -->
+<section class="slide">
+  <div class="kicker">反思｜設計上的取捨</div>
+  <h2>每個選擇都在「品質、速度、可修改性」之間取捨</h2>
+  <div class="body">
+    <div class="col grow">
+      <div class="card"><h3>填色 vs. 生成模型</h3><p style="font-size:16.5px; line-height:1.6;">9 成的框用填色就近乎完美，只有複雜背景才付出 LaMa 每框約 2 秒的代價。<b>放棄了「全部交給 AI」的簡潔</b>，換來速度與穩定。</p></div>
+      <div class="card"><h3>LaMa vs. 擴散模型</h3><p style="font-size:16.5px; line-height:1.6;">擴散模型可能補得更「有創意」，但在 CPU 上單框要數分鐘、權重 &gt; 4 GB；漫畫網點是規則紋理，LaMa 已足夠。修補介面保留可抽換。</p></div>
+      <div class="card"><h3>多邊形 vs. 矩形框</h3><p style="font-size:16.5px; line-height:1.6;">多邊形能貼合爆炸框、雲狀框，嵌字空間更準；代價是排版演算法更複雜。限制 ≤ 20 頂點，讓人還能拖得動。</p></div>
+    </div>
+    <div class="col grow">
+      <div class="card"><h3>整頁送 LLM vs. 逐框翻譯</h3><p style="font-size:16.5px; line-height:1.6;">整頁加圖片讓 LLM 知道誰在說話、能對照 OCR；代價是 token 約為純文字的 2.7 倍、每頁多 1–2 秒。</p></div>
+      <div class="card"><h3>雲端 LLM vs. 本機模型</h3><p style="font-size:16.5px; line-height:1.6;">其他模型都在本機 CPU 跑，只有翻譯用 API：本機跑得動的模型翻譯品質不夠，但這表示需要網路與 API 金鑰，也要把頁面圖片傳出去。</p></div>
+      <div class="card red"><h3>全自動 vs. 人機協作</h3><p style="font-size:16.5px; line-height:1.6;">量化結果顯示偵測、清字、嵌字已可高度自動化，翻譯則需要人校對。所以定位成<b>「全自動為主、人工微調」</b>，把人的注意力集中在 AI 標記的少數問題上。</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>manga-translate</span><span>18</span></div>
+</section>
+
+<!-- 19. LIMITS / FUTURE ================================================ -->
+<section class="slide">
+  <div class="kicker">反思｜目前的限制與未來改進</div>
+  <h2>還做不到的事</h2>
+  <div class="body">
+    <div class="col grow">
+      <p style="font-weight:700;">目前限制</p>
+      <ul>
+        <li><b>擬聲詞與手寫特效字</b>（如「シュウウウ」）刻意不處理：跨分格的藝術字很難自動重繪，目前保留原字。</li>
+        <li><b>翻譯品質的評估</b>只有 12 頁、101 個區域，且參考譯文風格不同，chrF2 無法完全代表可讀性。</li>
+        <li><b>半透明背景</b>樣本少（全資料集 14 個），清字評估只有 2 個可用樣本。</li>
+        <li>翻譯依賴雲端 API：需要網路與金鑰，框很多的頁面延遲會到 20–30 秒。</li>
+        <li>資料集與部分模型權重為非商業授權，目前只能作為學習與研究用途。</li>
+      </ul>
+    </div>
+    <div class="col grow">
+      <p style="font-weight:700;">未來改進</p>
+      <ul>
+        <li>工作台加入<b>遮罩畫筆</b>，讓人手動塗掉殘留字跡。</li>
+        <li><b>批次匯出 CBZ／PDF</b>，整話一次處理。</li>
+        <li>依頁面複雜度<b>自動切換輕量／旗艦 LLM</b>，降低延遲與成本。</li>
+        <li>用工作台累積的 <code>human_edits</code> 統計，找出最常被人修改的環節優先改進；必要時用修正後的資料微調偵測模型。</li>
+        <li>找真人讀者做主觀評分，補上 chrF2 看不到的「好不好讀」。</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>manga-translate</span><span>19</span></div>
+</section>
+
+<!-- 20. CONCLUSION + LINKS ============================================= -->
+<section class="slide">
+  <div class="kicker">結論與連結</div>
+  <h2>超過 95% 的常規對話框可以全自動完成，<br/>人只需要看 AI 標記出來的少數地方</h2>
+  <div class="body">
+    <div class="col grow">
+      <table>
+        <tr><th>階段</th><th>核心指標</th><th>建議定位</th></tr>
+        <tr><td>偵測與分類</td><td>召回率 99.69%（214 頁只漏 5 處）</td><td>高度自動化</td></tr>
+        <tr><td>清字</td><td>純色 MAE 0.03；網點 LaMa 35.9 dB</td><td>高度自動化</td></tr>
+        <tr><td>OCR ＋ 翻譯</td><td>CER 3.77%；圖片提示讓錯誤標記集中 4.2 倍</td><td class="em">AI 主導＋人工校對</td></tr>
+        <tr><td>嵌字</td><td>成功率 100%；字級差異 −23.6%</td><td>高度自動化</td></tr>
+      </table>
+      <p class="xs">資料來源：Open Mantra Dataset（CC BY-NC 4.0）。簡報中的漫畫頁面僅作為課程研究展示之用，版權屬原作者。所有數據來自 <code>out/eval/results.json</code> 與 <code>docs/report/final_report.md</code>。</p>
+    </div>
+    <div class="col" style="width:430px; gap:16px;">
+      {{YOUTUBE_BLOCK}}
+      {{REPO_BLOCK}}
+    </div>
+  </div>
+  <div class="foot"><span>manga-translate</span><span>20</span></div>
+</section>
+
+</body>
+</html>
