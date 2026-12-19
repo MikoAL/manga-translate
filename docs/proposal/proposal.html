@@ -1,0 +1,266 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><style>
+body{font-family:"Noto Sans CJK TC",sans-serif;max-width:820px;margin:24px auto;line-height:1.7;color:#222;font-size:14px}
+h1{font-size:24px;border-bottom:2px solid #333;padding-bottom:6px}h2{font-size:19px;margin-top:28px;border-bottom:1px solid #ccc}h3{font-size:16px}
+img{max-width:100%;display:block;margin:10px auto}table{border-collapse:collapse;width:100%;margin:10px 0}td,th{border:1px solid #bbb;padding:5px 8px;vertical-align:top}th{background:#f2f2f2}
+blockquote{border-left:4px solid #888;margin:12px 0;padding:4px 14px;color:#444;background:#f7f7f7}code{background:#f2f2f2}
+@page{size:A4;margin:16mm}
+</style><body>
+<h1>交大 114550009 資工系大二 連洵孜 自動漫畫翻譯系統</h1>
+<blockquote>
+<p>課程：TAICA 生成式AI：文字與圖像生成的原理與實務 — 期末專案發想</p>
+</blockquote>
+<h2>一、專案簡介</h2>
+<p>本專案要做一套<strong>日文漫畫自動翻譯系統（日文 → 繁體中文）</strong>：輸入一頁日文漫畫，輸出一頁「已清除原文、並填入繁體中文翻譯」的漫畫。</p>
+<p>整個流程結合了本課程的兩大主題：</p>
+<ul>
+<li><strong>圖像生成</strong>：用生成式 Inpainting 重建被文字遮住的畫面</li>
+<li><strong>文字生成</strong>：用多模態大型語言模型（LLM）看圖翻譯</li>
+</ul>
+<p>但我想回答的核心問題不是「能不能做出來」，而是：</p>
+<blockquote>
+<p><strong>全自動漫畫翻譯能做到多好？哪些步驟可以完全交給 AI，哪些步驟仍需要人介入？</strong></p>
+</blockquote>
+<p>因此系統的每個階段都會<strong>量化評估自動化的成功率</strong>，並在每個階段保留<strong>人工審核與修改</strong>的介面。如果某個步驟 AI 做不好，就由人接手。最後依評估結果決定：系統是「全自動＋人工微調」，還是「AI 輔助人工」的工具。</p>
+<p><strong>目前已經做出一個可以跑完整個流程的原型</strong>（見第五節），以下是實際輸出：左為原稿、中為系統偵測的對話框與排版區域、右為翻譯完成的頁面。</p>
+<p><img alt="原型輸出：原稿／偵測結果／翻譯完成" src="demo_rasetugari039.jpg" /></p>
+<h2>二、系統流程</h2>
+<p><img alt="系統流程圖" src="pipeline.png" /></p>
+<p>整個流程分三個階段。階段一的輸出（多邊形與分類）會同時提供給清字與翻譯使用；清字與翻譯彼此獨立，沒有先後順序。</p>
+<h3>階段一：對話框偵測與分類</h3>
+<ol>
+<li><strong>偵測</strong>：用 YOLO11 實例分割模型（以 Manga109 / MangaSeg 資料集預訓練）找出每個對話框與旁白框的遮罩。</li>
+<li><strong>多邊形化</strong>：把遮罩轉成多邊形，並<strong>簡化到最多 20 個頂點</strong>。這樣既保留對話框的真實形狀（含爆炸框、雲狀框），又讓人可以手動拖曳頂點修正，或新增漏掉的框。</li>
+<li><strong>背景分類</strong>：分析框內背景的亮度分布（主峰位置與「有多少比例的像素接近主峰」），以顏色標記每個框的背景類型，決定之後要用哪種方法清字：</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>類別</th>
+<th>說明</th>
+<th>清字方法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>純色</td>
+<td>白底為主，也涵蓋黑底、灰底</td>
+<td>直接填入取樣的底色</td>
+</tr>
+<tr>
+<td>網點／漸層</td>
+<td>網點（screentone）、漸層底色</td>
+<td>生成式 Inpainting；另做程序化背景擬合的比較實驗</td>
+</tr>
+<tr>
+<td>半透明</td>
+<td>對話框半透明，可看到後方畫面</td>
+<td>生成式 Inpainting</td>
+</tr>
+<tr>
+<td>無框文字</td>
+<td>直接寫在畫面上、沒有外框的文字</td>
+<td>生成式 Inpainting（需另外的文字偵測，見第六節）</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li><strong>人工審核</strong>：可拖曳頂點、新增／刪除多邊形、修改分類。</li>
+</ol>
+<h3>階段二 A：清字（Cleaning）</h3>
+<ul>
+<li><strong>文字遮罩</strong>：找出「框內哪些像素是文字」。目前做法是以背景主色為基準，取出對比夠大的筆畫像素，排除貼著框線的部分，再稍微膨脹以涵蓋字的反鋸齒邊緣。背景複雜時改用文字分割模型（如 comic-text-detector）。</li>
+<li><strong>純色</strong>：把文字像素填成取樣出的底色。約九成的對話框屬於這類，不需要任何生成模型。</li>
+<li><strong>其他背景 → 生成式 Inpainting（主要方法）</strong>：以 <strong>LaMa</strong>（Fourier 卷積的大遮罩修補模型）重建文字底下的畫面。只取對話框周圍的正方形區域送進模型，結果也只貼回文字像素，框外的畫面完全不動。之後會再比較擴散模型（diffusion）inpainting 的效果。</li>
+<li><strong>比較實驗：程序化背景擬合</strong>：對網點／漸層背景，把背景描述成一組參數（底色、漸層方向與亮度、網點角度／間距／大小），生成候選背景，在排除文字像素後與原圖比對評分，再搜尋參數讓分數最高。它的好處是結果可解釋、可手動微調，不會「腦補」出錯誤的花紋。我會量測它和 LaMa 在網點背景上的差異，決定是否值得放進正式流程。</li>
+<li><strong>人工審核</strong>：逐框檢查清字結果，不滿意的框可重新修補或手動處理。</li>
+</ul>
+<h3>階段二 B：翻譯（Translation）</h3>
+<ol>
+<li><strong>OCR</strong>：用 manga-ocr 辨識每個框裡的日文。</li>
+<li><strong>Set-of-Mark 視覺提示</strong>：在頁面上把每個多邊形描上<strong>不同且好分辨的顏色＋編號</strong>。</li>
+<li><strong>多模態 LLM 翻譯</strong>：輸入</li>
+<li>標記後的頁面圖片</li>
+<li>每個編號的 OCR 原文</li>
+<li><strong>到目前為止的故事摘要</strong></li>
+</ol>
+<p>要求 LLM 輸出 JSON：每個編號對應的<strong>繁體中文（台灣用語）</strong>譯文、「本頁在演什麼」的摘要，以及它認為 <strong>OCR 可能讀錯的編號</strong>。摘要會累積到故事摘要中，讓下一頁的翻譯知道前面的劇情。這樣 LLM 能看到畫面、知道誰在說話、記得前面發生的事，讓人名、語氣在整部作品中保持一致。
+4. <strong>人工審核</strong>：可直接編輯每一句譯文；被 LLM 標記為「OCR 可能有誤」的框會優先提示人工確認。</p>
+<h3>階段三：嵌字（Typesetting）</h3>
+<p>前兩個階段完成後，會得到三樣東西：<strong>乾淨的底圖</strong>、<strong>標示文字範圍的多邊形</strong>、<strong>每個多邊形的譯文</strong>。繁體中文和日文一樣可以<strong>直書</strong>，所以譯文可以直接放回原本的直式對話框。排版步驟：</p>
+<ol>
+<li><strong>留邊</strong>：把多邊形往內縮（短邊的 10%，至少 6 像素），文字只能放在縮小後的區域內，不會貼到框線。</li>
+<li><strong>找中心</strong>：用距離轉換找出<strong>離所有邊最遠的點</strong>（pole of inaccessibility）當排版中心。和頂點平均值不同，它不會被對話框的尾巴拉偏。</li>
+<li><strong>逐欄計算高度</strong>：以中心為準由右往左排欄，每一欄的可用高度依多邊形在那個位置的實際上下界計算，所以橢圓框兩側的欄會比較短。</li>
+<li><strong>找最大字級</strong>：從大到小嘗試字級與欄數，取能放下全部文字的最大字級，並平均分配每欄字數。</li>
+<li><strong>直書規則</strong>：標點換成直書寫法（如「」→﹁﹂、……→︙），並遵守避頭點規則（句號、逗號、右括號不放在欄首）。</li>
+<li>若某框怎樣都放不下，會標記出來交給人工處理。</li>
+</ol>
+<h2>三、使用技術</h2>
+<table>
+<thead>
+<tr>
+<th>用途</th>
+<th>技術</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>對話框偵測</td>
+<td>YOLO11m 實例分割（Ultralytics、PyTorch），預訓練權重來自 Manga109 / MangaSeg</td>
+</tr>
+<tr>
+<td>多邊形與影像處理</td>
+<td>OpenCV（approxPolyDP 簡化多邊形、距離轉換、形態學運算）、NumPy</td>
+</tr>
+<tr>
+<td>生成式 Inpainting</td>
+<td>LaMa（ONNX 版，onnxruntime 在 CPU 上執行）；擴散模型 inpainting 作比較</td>
+</tr>
+<tr>
+<td>程序化背景擬合（比較實驗）</td>
+<td>自行實作背景生成器＋最佳化（網格搜尋、CMA-ES／Nelder-Mead）</td>
+</tr>
+<tr>
+<td>OCR</td>
+<td>manga-ocr</td>
+</tr>
+<tr>
+<td>翻譯</td>
+<td>多模態 LLM（目前使用 DeepSeek，可替換為 Claude／GPT／Gemini），Set-of-Mark 提示、JSON 結構化輸出</td>
+</tr>
+<tr>
+<td>嵌字</td>
+<td>Pillow 直書排版、Noto Sans CJK TC 字型</td>
+</tr>
+<tr>
+<td>人工審核介面</td>
+<td>網頁介面（多邊形編輯、譯文編輯）</td>
+</tr>
+<tr>
+<td>開發環境</td>
+<td>Python 3.13、uv；全部在筆電 CPU 上執行，不需要獨立顯卡</td>
+</tr>
+</tbody>
+</table>
+<h2>四、資料集與評估方式</h2>
+<p><strong>資料集：Open Mantra Dataset</strong>（Mantra Inc.，CC BY-NC 4.0）</p>
+<ul>
+<li>5 部日文漫畫、214 頁</li>
+<li>每個文字區域都有<strong>日文原文</strong>與<strong>專業譯者的英文、繁體中文翻譯</strong>。中文譯文可以直接當作翻譯品質的參考答案。</li>
+</ul>
+<p><strong>評估指標：</strong></p>
+<table>
+<thead>
+<tr>
+<th>階段</th>
+<th>評估方式</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>偵測</td>
+<td>標註的文字框有多少落在偵測到的多邊形內；人工檢查誤判</td>
+</tr>
+<tr>
+<td>OCR</td>
+<td>與標準日文比對的字元錯誤率（CER）；LLM 回報的「疑似讀錯」是否真的抓到錯誤</td>
+</tr>
+<tr>
+<td>翻譯</td>
+<td>與專業中文譯文比較（chrF 等字元層級指標，並輔以人工評分），並做消融實驗：「有沒有給圖片」、「有沒有給故事摘要」對翻譯品質的影響</td>
+</tr>
+<tr>
+<td>清字</td>
+<td>各背景類別的自動成功率（人工判定）；LaMa vs. 擴散模型 vs. 程序化擬合的比較</td>
+</tr>
+<tr>
+<td>嵌字</td>
+<td>排版失敗（放不下）的比例；字級是否過小</td>
+</tr>
+<tr>
+<td>整體</td>
+<td>與現有開源工具 Koharu 的結果比較；統計每頁需要人工修改的次數</td>
+</tr>
+</tbody>
+</table>
+<h2>五、目前進度（已開始動工）</h2>
+<ol>
+<li>評估過 MangaDex 官方 API 作為資料來源：可用，但上面幾乎沒有日文原稿（只有 93 話），因此改用 Open Mantra。</li>
+<li>下載 Open Mantra，並在<strong>全部 214 頁</strong>跑完對話框偵測：</li>
+<li>共偵測到 <strong>1,436 個對話框</strong></li>
+<li>標註的文字框中有 <strong>97.8%（1,557／1,592）</strong> 落在偵測到的多邊形內。剩下的大多是沒有外框、直接寫在畫面上的文字，正是「無框文字」類別要處理的。</li>
+<li>只用 CPU，每頁約 2 秒</li>
+<li>完成<strong>多邊形簡化（≤ 20 個頂點）</strong>，並在每個頂點畫出可編輯的控制點：</li>
+</ol>
+<p><img alt="階段一：簡化後的多邊形（每個框約 20 個頂點）" src="stage1_polygons.png" /></p>
+<ol>
+<li>分析 1,436 個對話框的背景，整理出實際出現的背景類型（純白、網點／灰底、漸層、半透明、裝飾線、無框文字等），作為分類的依據：</li>
+</ol>
+<p><img alt="實際資料中的對話框背景類型" src="bubble_types.png" /></p>
+<ol>
+<li><strong>完成端到端原型</strong>（偵測 → 分類 → 清字 → OCR → LLM 翻譯 → 直書嵌字），在兩部作品共 12 頁、113 個對話框上測試：</li>
+<li>自動分類：106 個純色框直接填色，7 個複雜背景框（如半透明框）交給 LaMa 修補</li>
+<li>嵌字：113 個框<strong>全部放得下</strong>，沒有排版失敗</li>
+<li>速度：在筆電 CPU 上平均每頁約 9 秒，其中 LLM 翻譯約 6.5 秒、OCR 約 2 秒、LaMa 每個框約 1.5 秒</li>
+<li>LLM 會順便回報疑似 OCR 讀錯的框（8 頁中有 5 頁各回報 1 個），可作為人工校對的優先清單</li>
+</ol>
+<p><img alt="原型輸出（第二部作品）：原稿／偵測與排版區域／翻譯完成" src="demo_tojime004.jpg" /></p>
+<p><em>圖片來源：Open Mantra Dataset（Mantra Inc.），CC BY-NC 4.0。</em></p>
+<h2>六、可行性與風險</h2>
+<p>原型已經證明整個流程可以在一般筆電上跑通，剩下的是<strong>提升品質與量化評估</strong>。每個階段都有退路：</p>
+<ul>
+<li><strong>偵測</strong>：已經可以運作。漏掉的框可由人工新增。<strong>無框文字</strong>（直接寫在畫面上的字）目前偵測不到，之後會加上文字偵測模型；若效果不好，則由人工框選。</li>
+<li><strong>分類</strong>：若自動分類不準，可由人工改分類。</li>
+<li><strong>清字</strong>：純色框已經很穩定。複雜背景若 LaMa 修補得不好，可換擴散模型、改用程序化擬合，或由人工處理。</li>
+<li><strong>翻譯</strong>：多模態 LLM 已經相當成熟。若 OCR 有誤可人工校對。目前閱讀順序是依位置估計的，複雜分格可能排錯，但因為 LLM 看得到整頁畫面，影響有限。</li>
+<li><strong>嵌字</strong>：繁體中文可沿用直書，比翻成英文簡單許多。先做出「整齊可讀」的版本，不追求專業嵌字師的水準。</li>
+</ul>
+<h2>七、預計時程</h2>
+<table>
+<thead>
+<tr>
+<th>時間</th>
+<th>工作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>11 月中</td>
+<td>人工審核介面（多邊形編輯、分類修改、譯文編輯）</td>
+</tr>
+<tr>
+<td>11 月底</td>
+<td>無框文字偵測；複雜背景的文字遮罩改用文字分割模型</td>
+</tr>
+<tr>
+<td>12 月上旬</td>
+<td>清字評估：LaMa vs. 擴散模型；程序化背景擬合實驗</td>
+</tr>
+<tr>
+<td>12 月中旬</td>
+<td>翻譯評估：OCR 錯誤率、chrF、圖片／故事摘要的消融實驗</td>
+</tr>
+<tr>
+<td>12 月下旬</td>
+<td>嵌字改進（同頁字級一致、寬扁框改橫書）、串接完整流程</td>
+</tr>
+<tr>
+<td>1 月</td>
+<td>整體評估、與 Koharu 比較、撰寫報告</td>
+</tr>
+</tbody>
+</table>
+<h2>參考資料</h2>
+<ul>
+<li>Open Mantra Dataset — https://github.com/mantra-inc/open-mantra-dataset</li>
+<li>Hinami et al., <em>Towards Fully Automated Manga Translation</em>, AAAI 2021 — https://arxiv.org/abs/2012.14271</li>
+<li>MangaSeg: Xie et al., <em>Advancing Manga Analysis: Comprehensive Segmentation Annotations for the Manga109 Dataset</em>, CVPR 2025</li>
+<li>對話框分割模型 — https://huggingface.co/anonimkaq4/manga-page-element-segmentation</li>
+<li>Yang et al., <em>Set-of-Mark Prompting Unleashes Extraordinary Visual Grounding in GPT-4V</em>, 2023 — https://arxiv.org/abs/2310.11441</li>
+<li>LaMa: Suvorov et al., <em>Resolution-robust Large Mask Inpainting with Fourier Convolutions</em>, WACV 2022</li>
+<li>LaMa ONNX 版本 — https://huggingface.co/Carve/LaMa-ONNX</li>
+<li>manga-ocr — https://github.com/kha-white/manga-ocr</li>
+<li>comic-text-detector — https://github.com/dmMaze/comic-text-detector</li>
+<li>Koharu（比較基準）— https://github.com/koharu-rs/koharu</li>
+<li>PanelCleaner（純色對話框清字的參考做法）— https://github.com/VoxelCubes/PanelCleaner</li>
+</ul></body></html>

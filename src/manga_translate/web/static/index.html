@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manga Translate — Human-in-the-Loop Review Studio</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">漫</span>
+      <div>
+        <h1>Manga Translate Studio</h1>
+        <small id="project-name">Loading project...</small>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <label class="select-wrap">
+        <span>Page</span>
+        <select id="page-select"></select>
+      </label>
+
+      <div class="layer-tabs" id="layer-tabs">
+        <button data-layer="final" class="active">Final</button>
+        <button data-layer="overlay">Overlay</button>
+        <button data-layer="original">Original</button>
+        <button data-layer="cleaned">Cleaned</button>
+        <button data-layer="kinds">Kinds</button>
+        <button data-layer="marks">Marks</button>
+      </div>
+
+      <label class="checkbox-pill">
+        <input type="checkbox" id="toggle-polys" checked />
+        <span>Polygons</span>
+      </label>
+
+      <button id="btn-draw" class="btn secondary" title="Click canvas to draw a new polygon; double-click or Enter to finish">+ Draw Region</button>
+      <button id="btn-fit" class="btn secondary">Fit</button>
+      <button id="btn-reclean" class="btn primary">Re-clean</button>
+      <button id="btn-retypeset" class="btn primary">Re-typeset</button>
+      <button id="btn-retranslate" class="btn accent">Re-translate (LLM)</button>
+      <a id="btn-export" class="btn secondary" download>Export PNG</a>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="canvas-pane" id="canvas-pane">
+      <canvas id="canvas"></canvas>
+      <div class="canvas-hud">
+        <span id="status-msg">Ready</span>
+        <span id="zoom-label">100%</span>
+        <span id="edits-badge">Edits: 0</span>
+      </div>
+      <div class="draw-banner hidden" id="draw-banner">
+        Drawing new polygon: click to add vertices, <b>Enter</b> or <b>click first point</b> to close, <b>Esc</b> to cancel.
+      </div>
+    </section>
+
+    <aside class="sidebar">
+      <div class="panel-section upload-bar">
+        <label class="upload-label">
+          <span>+ Upload Manga Page</span>
+          <input type="file" id="upload-input" accept="image/*" hidden />
+        </label>
+        <label class="checkbox-inline">
+          <input type="checkbox" id="upload-llm" />
+          <span>Auto LLM</span>
+        </label>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-header">
+          <h2>Regions (<span id="region-count">0</span>)</h2>
+          <span id="ocr-issue-count" class="badge warn hidden">0 OCR flags</span>
+        </div>
+        <div id="region-list" class="region-list"></div>
+      </div>
+
+      <div class="panel-section inspector" id="inspector">
+        <div class="section-header">
+          <h2 id="insp-title">Select a Region</h2>
+          <button id="btn-delete-region" class="btn danger small hidden">Delete</button>
+        </div>
+
+        <div id="insp-body" class="hidden">
+          <div class="grid-2">
+            <label>
+              <span>Background Kind</span>
+              <select id="insp-kind">
+                <option value="solid">solid (純色)</option>
+                <option value="screentone">screentone (網點/漸層)</option>
+                <option value="translucent">translucent (半透明)</option>
+                <option value="frameless">frameless (無框文字)</option>
+                <option value="skip">skip (略過)</option>
+              </select>
+            </label>
+            <label>
+              <span>Clean Method</span>
+              <select id="insp-method">
+                <option value="fill">fill (純色填補)</option>
+                <option value="lama">lama (LaMa Inpainting)</option>
+                <option value="procedural">procedural (程序化擬合)</option>
+                <option value="telea">telea (OpenCV Telea)</option>
+                <option value="skip">skip</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="grid-2">
+            <label>
+              <span>Orientation</span>
+              <select id="insp-orient">
+                <option value="auto">auto</option>
+                <option value="vertical">vertical (直書)</option>
+                <option value="horizontal">horizontal (橫書)</option>
+              </select>
+            </label>
+            <div class="meta-box">
+              <span>Metrics</span>
+              <div id="insp-metrics">—</div>
+            </div>
+          </div>
+
+          <label class="field-block">
+            <div class="field-row">
+              <span>Japanese OCR</span>
+              <div class="field-actions">
+                <label class="checkbox-inline">
+                  <input type="checkbox" id="insp-ocr-issue" />
+                  <span>OCR Issue</span>
+                </label>
+                <button id="btn-reocr" class="btn secondary small">Re-OCR</button>
+              </div>
+            </div>
+            <textarea id="insp-ocr" rows="2" placeholder="OCR Japanese text..."></textarea>
+          </label>
+
+          <label class="field-block">
+            <span>Traditional Chinese Translation (繁體中文)</span>
+            <textarea id="insp-trans" rows="3" placeholder="輸入繁體中文譯文..."></textarea>
+          </label>
+
+          <div class="inspector-actions">
+            <button id="btn-save-region" class="btn primary">Save &amp; Re-typeset</button>
+            <button id="btn-save-reclean" class="btn secondary">Save &amp; Re-clean</button>
+          </div>
+
+          <p class="hint">
+            Canvas tips: Drag vertex circles to reshape; <b>double-click</b> an edge to add a vertex; <b>right-click</b> a vertex to remove it.
+          </p>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-header">
+          <h2>Story Summary</h2>
+          <button id="btn-save-summary" class="btn secondary small">Save</button>
+        </div>
+        <textarea id="story-summary" rows="3" placeholder="Cumulative story context passed to LLM..."></textarea>
+      </div>
+    </aside>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

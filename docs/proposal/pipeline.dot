@@ -1,0 +1,52 @@
+digraph pipeline {
+  graph [rankdir=TB, fontname="Noto Sans CJK TC", fontsize=13, nodesep=0.35, ranksep=0.45, bgcolor="white", pad=0.3, newrank=true];
+  node  [shape=box, style="rounded,filled", fontname="Noto Sans CJK TC", fontsize=12, fillcolor="#ffffff", color="#555555", margin="0.18,0.08"];
+  edge  [fontname="Noto Sans CJK TC", fontsize=10, color="#555555"];
+
+  input [label="日文漫畫原稿（單頁圖片）", fillcolor="#eeeeee"];
+
+  subgraph cluster_s1 {
+    label="階段一：對話框偵測與分類"; style="rounded,filled"; fillcolor="#e8f1fb"; color="#4a7fc1";
+    detect   [label="YOLO11 實例分割\n（預訓練：Manga109 / MangaSeg）"];
+    simplify [label="遮罩 → 多邊形\n簡化至 ≤ 20 個頂點"];
+    classify [label="背景分類（顏色標記）\n純色 / 網點・漸層 / 半透明 / 無框文字"];
+    review1  [label="人工審核\n拖曳頂點・新增／刪除多邊形・修改分類", fillcolor="#fff6d6", color="#c9a227"];
+    detect -> simplify -> classify -> review1;
+  }
+
+  subgraph cluster_clean {
+    label="階段二 A：清字（Cleaning）"; style="rounded,filled"; fillcolor="#eaf6ec"; color="#4c9a5b";
+    textmask [label="文字遮罩\n（找出框內的文字像素）"];
+    solid    [label="純色（約九成）：填入取樣底色"];
+    fit      [label="比較實驗：程序化背景擬合（網點・漸層）\n生成候選背景 → 比對評分 → 搜尋參數", style="rounded,dashed,filled"];
+    inpaint  [label="其他背景：生成式 Inpainting\nLaMa（主要）／擴散模型（比較）"];
+    review2  [label="人工審核\n逐框檢查・重新修補", fillcolor="#fff6d6", color="#c9a227"];
+    textmask -> solid; textmask -> inpaint; inpaint -> fit [style=dashed, label="比較"];
+    solid -> review2; inpaint -> review2;
+  }
+
+  subgraph cluster_tr {
+    label="階段二 B：翻譯（Translation）"; style="rounded,filled"; fillcolor="#f6ecf8"; color="#9a5bb0";
+    ocr     [label="OCR（manga-ocr）\n日文原文"];
+    som     [label="Set-of-Mark 視覺提示\n每個多邊形以不同顏色＋編號標示"];
+    llm     [label="多模態 LLM\n輸入：標記圖＋OCR 原文＋故事摘要\n輸出（JSON）：各編號譯文＋本頁摘要\n＋疑似 OCR 錯誤的編號"];
+    summary [label="故事摘要\n（逐頁累積）", shape=cylinder, fillcolor="#ffffff"];
+    review3 [label="人工審核・編輯譯文", fillcolor="#fff6d6", color="#c9a227"];
+    ocr -> llm; som -> llm; summary -> llm; llm -> summary [style=dashed, label="更新"]; llm -> review3;
+  }
+
+  subgraph cluster_s3 {
+    label="階段三：嵌字（Typesetting）"; style="rounded,filled"; fillcolor="#fdeee6"; color="#c46a3a";
+    typeset [label="直書排版\n多邊形內縮留邊 → 找離邊最遠的中心\n逐欄計算高度 → 取最大可放字級 → 避頭點"];
+    output  [label="翻譯完成的頁面", fillcolor="#eeeeee"];
+    typeset -> output;
+  }
+
+  input -> detect;
+  review1 -> textmask [label="清字用分類"];
+  review1 -> som      [label="多邊形位置"];
+  input -> ocr        [style=dotted];
+  review2 -> typeset  [label="乾淨底圖"];
+  review3 -> typeset  [label="各框譯文"];
+  review1 -> typeset  [label="排版區域", style=dashed];
+}
