@@ -26,7 +26,7 @@ def qr_svg(url: str) -> str:
     import segno
 
     buf = io.BytesIO()
-    segno.make(url, error="m").save(buf, kind="svg", scale=4, border=1, xmldecl=False, svgns=True)
+    segno.make(url, error="m").save(buf, kind="svg", border=2, omitsize=True, xmldecl=False, svgns=True)
     return buf.getvalue().decode()
 
 
@@ -36,7 +36,7 @@ def link_block(label: str, url: str | None, todo_text: str) -> str:
         return (
             f'<div class="linkbox"><div class="qr">{qr_svg(url)}</div>'
             f'<div><div class="lab">{label}</div>'
-            f'<a class="url" href="{safe}">{safe}</a></div></div>'
+            f'<a class="url" href="{safe}">{safe.replace("/", "/<wbr>")}</a></div></div>'
         )
     return (
         f'<div class="linkbox todo"><div class="qr">QR code<br/>待補</div>'
